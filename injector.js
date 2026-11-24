@@ -1,6 +1,6 @@
 ;(function(){
   try{
-    if(window.__zcodeRunningHL==='v25') return; window.__zcodeRunningHL='v25';
+    if(window.__zcodeRunningHL==='v26') return; window.__zcodeRunningHL='v26';
     var HL='zcode-running-hl',GN='zcode-done-hl',LSKEY='zcode-done-map-v1';
     var CODEX_ROW='[data-app-action-sidebar-thread-row]',CODEX_TITLE='[data-app-action-sidebar-thread-title]';
     var LEGACY_ROW='[data-grouped-task-key],li,[role="button"],article,button';
@@ -51,10 +51,10 @@
     css += '#zcode-hud .zh-empty{padding:6px 10px;color:#6b7280}';
     css += '@keyframes zh-pulse{0%,100%{opacity:1}50%{opacity:.35}}';
     var permAC=null,permKnown={},permInit=0,permFound={},permDismissed={};
-var st=document.createElement('style');st.id='zcode-ui-patch-v25';st.textContent=css;
+var st=document.createElement('style');st.id='zcode-ui-patch-v26';st.textContent=css;
     (document.head||document.documentElement).appendChild(st);
     var doneMap={}, runningTitles={}, dirty=0;
-    var VER='v25',D={};
+    var VER='v26',D={};
     var HUDR=[],HUDD=[],HUDT0=null,HUDel=null;
     try{doneMap=JSON.parse(localStorage.getItem(LSKEY)||'{}')||{};}catch(e){}
     function save(){try{
@@ -223,6 +223,20 @@ var st=document.createElement('style');st.id='zcode-ui-patch-v25';st.textContent
         if(x){HUDel.style.left=x;HUDel.style.top=y;HUDel.style.right='auto';}
         if(localStorage.getItem('zh-c')==='1') HUDel.classList.add('zh-min');
       }catch(e){}
+      /* v26：窗口尺寸变化（如挪去竖屏/最大化）时把悬浮板拉回视口内 */
+      function clampHUD(){
+        try{
+          var w=HUDel.offsetWidth||232,h=HUDel.offsetHeight||60;
+          var x=parseFloat(HUDel.style.left),y=parseFloat(HUDel.style.top);
+          if(isNaN(x)&&isNaN(y))return;
+          if(isNaN(x))x=window.innerWidth-w-16;
+          if(isNaN(y))y=16;
+          var nx=Math.max(4,Math.min(x,window.innerWidth-w-8)),ny=Math.max(4,Math.min(y,window.innerHeight-40));
+          if(nx!==x||ny!==y){HUDel.style.left=nx+'px';HUDel.style.top=ny+'px';try{localStorage.setItem('zh-x',HUDel.style.left);localStorage.setItem('zh-y',HUDel.style.top);}catch(err){}}
+        }catch(e){}
+      }
+      clampHUD();
+      window.addEventListener('resize',clampHUD);
       var head=HUDel.querySelector('.zh-head'),col=HUDel.querySelector('.zh-collapse');
       col.addEventListener('click',function(e){ e.stopPropagation(); HUDel.classList.toggle('zh-min'); try{localStorage.setItem('zh-c',HUDel.classList.contains('zh-min')?'1':'0');}catch(err){} });
       head.addEventListener('pointerdown',function(e){
