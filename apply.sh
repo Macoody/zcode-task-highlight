@@ -54,8 +54,9 @@ patch_app() {
 
   local MAIN_PROC="${APP##*/}"
   MAIN_PROC="${MAIN_PROC%.app}"
-  # 双重守卫：完整路径匹配（旧版主进程）+ 进程名精确匹配（4.0.0+ 主进程命令行只剩裸名）
-  if ps -axo command= | awk -v exe="$APP/Contents/MacOS/$MAIN_PROC" '$1 == exe { found=1 } END { exit found ? 0 : 1 }' || pgrep -x "$MAIN_PROC" >/dev/null 2>&1; then
+  # 三重守卫：完整路径匹配 + 裸名首词匹配（4.0.0 主进程启动几秒后会把命令行改写成裸名，
+  # pgrep -x 在改名后失效，ps 首词匹配是唯一稳定判据）
+  if ps -axo command= | awk -v exe="$APP/Contents/MacOS/$MAIN_PROC" -v n="$MAIN_PROC" '$1 == exe || $1 == n { found=1 } END { exit found ? 0 : 1 }' || pgrep -x "$MAIN_PROC" >/dev/null 2>&1; then
     echo "❌ $APP_NAME 正在运行，拒绝替换 app.asar；请退出后再运行。"
     exit 2
   fi
