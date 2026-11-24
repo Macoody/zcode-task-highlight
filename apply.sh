@@ -133,6 +133,28 @@ patch_app() {
   local REQ='=designated => identifier "dev.zcode.app"'
   codesign --force --deep -s - --requirements "$REQ" "$APP" >/dev/null 2>&1 || true
   codesign --force --deep -s - --requirements "$REQ" "$APP" || { echo "❌ 签名失败，请运行 ./rollback.sh $KEY 恢复"; exit 1; }
+
+  # Computer Use 助手同样固定 identifier-only DR：屏幕控制授权绑的是它的身份，同样要求跨部署稳定
+  local CUA="$APP/Contents/Resources/cua-helper/ZCode Computer Use.app"
+  if [ -d "$CUA" ]; then
+    local CUA_ID
+    CUA_ID=$(defaults read "$CUA/Contents/Info.plist" CFBundleIdentifier 2>/dev/null || echo "")
+    if [ -n "$CUA_ID" ]; then
+      codesign --force --deep -s - --requirements "=designated => identifier \"$CUA_ID\"" "$CUA" >/dev/null 2>&1 || true
+      codesign --force --deep -s - --requirements "=designated => identifier \"$CUA_ID\"" "$CUA" >/dev/null 2>&1 || true
+      echo "🔐 cua-helper 已固定 identifier DR: $CUA_ID"
+    fi
+    # 嵌套内容变了，外层补盖重封 CodeResources
+    codesign --force -s - --requirements "$REQ" "$APP" >/dev/null 2>&1 || true
+  fi
+
+  # 停用应用内更新通道：应用被原地换装会同时抹掉补丁并翻转签名身份（TCC 授权随之失效）
+  local UPD_YML="$APP/Contents/Resources/app-update.yml"
+  if [ -f "$UPD_YML" ] && [ -s "$UPD_YML" ]; then
+    : > "$UPD_YML"
+    echo "🚫 已停用应用内更新通道（app-update.yml 置空）；升级请走托管流程"
+  fi
+
   codesign -v --deep "$APP" || echo "⚠️ 深度校验警告（两遍深签后应通过）"
   echo "✅ $APP_NAME 完成！请完全退出该应用后重新打开。"
 }
