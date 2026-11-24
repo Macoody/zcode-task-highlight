@@ -1,6 +1,6 @@
 ;(function(){
   try{
-    if(window.__zcodeRunningHL==='v24') return; window.__zcodeRunningHL='v24';
+    if(window.__zcodeRunningHL==='v25') return; window.__zcodeRunningHL='v25';
     var HL='zcode-running-hl',GN='zcode-done-hl',LSKEY='zcode-done-map-v1';
     var CODEX_ROW='[data-app-action-sidebar-thread-row]',CODEX_TITLE='[data-app-action-sidebar-thread-title]';
     var LEGACY_ROW='[data-grouped-task-key],li,[role="button"],article,button';
@@ -51,10 +51,10 @@
     css += '#zcode-hud .zh-empty{padding:6px 10px;color:#6b7280}';
     css += '@keyframes zh-pulse{0%,100%{opacity:1}50%{opacity:.35}}';
     var permAC=null,permKnown={},permInit=0,permFound={},permDismissed={};
-var st=document.createElement('style');st.id='zcode-ui-patch-v24';st.textContent=css;
+var st=document.createElement('style');st.id='zcode-ui-patch-v25';st.textContent=css;
     (document.head||document.documentElement).appendChild(st);
     var doneMap={}, runningTitles={}, dirty=0;
-    var VER='v24',D={};
+    var VER='v25',D={};
     var HUDR=[],HUDD=[],HUDT0=null,HUDel=null;
     try{doneMap=JSON.parse(localStorage.getItem(LSKEY)||'{}')||{};}catch(e){}
     function save(){try{
@@ -171,19 +171,44 @@ var st=document.createElement('style');st.id='zcode-ui-patch-v24';st.textContent
       for(i=0;i<rows.length;i++){ if(titleOf(rows[i])===t) rows[i].classList.remove(GN); }
       updateHUD();
     }
+    function scrollRowIntoView(r,smooth){
+      try{
+        var sm=smooth?'smooth':'auto';
+        r.scrollIntoView({behavior:sm,block:'center'});
+      }catch(e0){}
+      try{ /* 虚拟/自定义滚动容器：scrollIntoView 可能无效，手动调 scrollTop */
+        var el=r,p=null;
+        while(el&&el!==document.body){
+          var oy=(el.currentStyle||getComputedStyle(el)).overflowY;
+          if((oy==='auto'||oy==='scroll')&&el.scrollHeight>el.clientHeight+4){ p=el; break; }
+          el=el.parentElement;
+        }
+        if(p){
+          var rc=r.getBoundingClientRect(),pc=p.getBoundingClientRect();
+          var delta=(rc.top+rc.bottom)/2-(pc.top+pc.bottom)/2;
+          if(Math.abs(delta)>2) p.scrollTop+=delta;
+        }
+      }catch(e1){}
+    }
     function hudNavigate(t){
       try{
         var rows=document.querySelectorAll('.'+GN+',.'+HL),i,r=null;
         for(i=0;i<rows.length;i++){ if(titleOf(rows[i])===t){ r=rows[i]; break; } }
         if(!r){ var all=document.querySelectorAll('[data-task-item-key],[data-grouped-task-key]'); for(i=0;i<all.length;i++){ if(titleOf(all[i])===t){ r=all[i]; break; } } }
         if(r){
-          try{
-            var sm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-            r.scrollIntoView({behavior:sm,block:'center'});
-            r.classList.add(NAVF);
-            setTimeout(function(){ try{r.classList.remove(NAVF);}catch(e1){} },2000);
-          }catch(e0){}
-          r.click(); return true;
+          var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+          scrollRowIntoView(r,!reduce);
+          r.click();
+          /* 点击会触发重渲染（滚动被重置/节点被替换），延迟再定位+闪光一次 */
+          setTimeout(function(){
+            try{
+              var r2=null,all2=document.querySelectorAll('[data-task-item-key],[data-grouped-task-key],[data-app-action-sidebar-thread-row]');
+              for(var i2=0;i2<all2.length;i2++){ if(titleOf(all2[i2])===t){ r2=all2[i2]; break; } }
+              if(!r2) r2=r;
+              if(r2){ scrollRowIntoView(r2,!reduce); r2.classList.add(NAVF); setTimeout(function(){ try{r2.classList.remove(NAVF);}catch(e2){} },2000); }
+            }catch(e3){}
+          },reduce?50:350);
+          return true;
         }
       }catch(e){}
       return false;
@@ -276,13 +301,15 @@ var st=document.createElement('style');st.id='zcode-ui-patch-v24';st.textContent
       D.rows=seen.size;D.run=cRun;D.done=cDone;D.sel=cSelC;D.crown=cCrown;
       /* v23 修复：HUD 两个列表每轮按当前真实状态重建，不再只增不减 */
       HUDR=nR.filter(function(t,i){return nR.indexOf(t)===i;});
-      var dl=[],seenT={},nD=[];
+      /* v25：完成未读只列最近 FRESH_MS 内的完成，不再镜像全部历史（否则只增不减刷屏） */
+      var dl=[],seenT={},nD=[],nowMs=Date.now();
       for(var dk in doneMap){
         if(dk.indexOf('codex:')===0)continue;
+        if(nowMs-doneMap[dk]>FRESH_MS)continue;
         dl.push([doneMap[dk],dk.indexOf('title:')===0?dk.slice(6):dk]);
       }
       dl.sort(function(a,b){return b[0]-a[0];});
-      for(var di=0;di<dl.length&&nD.length<30;di++){ if(!seenT[dl[di][1]]){seenT[dl[di][1]]=1;nD.push(dl[di][1]);} }
+      for(var di=0;di<dl.length&&nD.length<20;di++){ if(!seenT[dl[di][1]]){seenT[dl[di][1]]=1;nD.push(dl[di][1]);} }
       HUDD=nD;
       var newly=[];
       for(var fk in permFound){
